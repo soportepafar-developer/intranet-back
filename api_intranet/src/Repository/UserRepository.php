@@ -114,31 +114,27 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
 
         // Map database objects into a clean associative array
         $data = [];
-         foreach ($users as $user) {
-             $roles = $user->getRoles();
-             $role = count($roles) > 0 ? $roles[0] : 'ROLE_USER';
+        foreach ($users as $user) {
+            $visibleRoles = $user->getVisibleRoles($hasAdminAccess);
+            $role = $user->getPrimaryRole($visibleRoles);
 
-             // Hide superuser role from non-admins
-             if ($role === 'ROLE_SUPER_ADMIN' && !$hasAdminAccess) {
-                 $role = 'ROLE_ADMIN';
-             }
+            $userArray = [
+                'id'       => $user->getId(),
+                'email'    => $user->getEmail(),
+                'name'     => $user->getName(),
+                'surname'  => $user->getSurname(),
+                'role'     => $role,
+                'roles'    => $visibleRoles,
+                'isActive' => $user->isActive(),
+            ];
 
-             $userArray = [
-                 'id'       => $user->getId(),
-                 'email'    => $user->getEmail(),
-                 'name'     => $user->getName(),
-                 'surname'  => $user->getSurname(),
-                 'role'     => $role,
-                 'isActive' => $user->isActive(),
-             ];
+            // Only add deletedAt field if current visitor has admin privileges
+            if ($hasAdminAccess) {
+                $userArray['deletedAt'] = $user->getDeletedAt() ? $user->getDeletedAt()->format('Y-m-d H:i:s') : null;
+            }
 
-             // Only add deletedAt field if current visitor has admin privileges
-             if ($hasAdminAccess) {
-                 $userArray['deletedAt'] = $user->getDeletedAt() ? $user->getDeletedAt()->format('Y-m-d H:i:s') : null;
-             }
-
-             $data[] = $userArray;
-         }
+            $data[] = $userArray;
+        }
 
         // Return structured dataset paired with standard pagination metrics
         return [

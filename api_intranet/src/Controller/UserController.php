@@ -65,6 +65,7 @@ class UserController extends AbstractController
      *             @OA\Property(property="email", type="string"),
      *             @OA\Property(property="name", type="string"),
      *             @OA\Property(property="surname", type="string"),
+     *             @OA\Property(property="role", type="string"),
      *             @OA\Property(property="roles", type="array", @OA\Items(type="string")),
      *             @OA\Property(property="isActive", type="boolean"),
      *             @OA\Property(property="mustChangePassword", type="boolean", description="Only for admins"),
@@ -91,14 +92,9 @@ class UserController extends AbstractController
 
         $hasAdminAccess = $this->isGranted('ROLE_ADMIN');
 
-        // Maps the user entity data into a clean array 
-        $roles = $user->getRoles();
-        $role = count($roles) > 0 ? $roles[0] : 'ROLE_USER';
-
-        // Hide superuser role from non-admins
-        if ($role === 'ROLE_SUPER_ADMIN' && !$hasAdminAccess) {
-            $role = 'ROLE_ADMIN';
-        }
+        // Maps the user entity data into a clean array
+        $visibleRoles = $user->getVisibleRoles($hasAdminAccess);
+        $role = $user->getPrimaryRole($visibleRoles);
 
         $userData = [
             'id' => $user->getId(),
@@ -106,6 +102,7 @@ class UserController extends AbstractController
             'name' => $user->getName(),
             'surname' => $user->getSurname(),
             'role' => $role,
+            'roles' => $visibleRoles,
             'isActive' => $user->isActive(),
         ];
 

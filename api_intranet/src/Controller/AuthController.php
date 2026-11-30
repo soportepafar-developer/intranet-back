@@ -28,7 +28,8 @@ class AuthController extends AbstractController
      * @OA\Property(property="email", type="string", example="admin@intranet.com"),
      * @OA\Property(property="name", type="string", example="Juan"),
      * @OA\Property(property="surname", type="string", example="Pérez"),
-     * @OA\Property(property="role", type="string", example="ROLE_USER"),
+     * @OA\Property(property="roles", type="array", @OA\Items(type="string"), example={"ROLE_LOGISTICS", "ROLE_SOLICITUDES"}),
+     * @OA\Property(property="role", type="string", example="ROLE_USER", description="Legacy single-role field (optional if roles is provided)"),
      * @OA\Property(property="password", type="string", example="mi_password_seguro")
      * )
      * ),
@@ -64,10 +65,17 @@ class AuthController extends AbstractController
             return new JsonResponse(['error' => implode(' ', $errorMessages)], 400);
         }
 
-        $role = $dto->role ?? 'ROLE_USER';
+        try {
+            $resolvedRoles = $dto->getResolvedRoles();
+        } catch (\InvalidArgumentException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], 400);
+        }
 
         // Only a Super Admin can create Admin or Super Admin accounts
-        if (in_array($role, ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN']) && !$this->isGranted('ROLE_SUPER_ADMIN')) {
+        if (
+            (in_array(User::ROLE_ADMIN, $resolvedRoles, true) || in_array(User::ROLE_SUPER_ADMIN, $resolvedRoles, true))
+            && !$this->isGranted(User::ROLE_SUPER_ADMIN)
+        ) {
             return new JsonResponse(['error' => 'No tienes permisos para crear una cuenta con ese rol.'], 403);
         }
 

@@ -24,7 +24,15 @@ class RegisterInput
      */
     public ?string $surname = null;
 
-    public ?string $role = 'ROLE_USER';
+    /**
+     * @Assert\Type("string")
+     */
+    public $role = null;
+
+    /**
+     * @Assert\Type("array")
+     */
+    public $roles = null;
 
     /**
      * @Assert\NotBlank(message="La contraseña es obligatoria")
@@ -42,9 +50,24 @@ class RegisterInput
         $dto->email = $data['email'] ?? null;
         $dto->name = $data['name'] ?? null;
         $dto->surname = $data['surname'] ?? null;
-        $dto->role = $data['role'] ?? 'ROLE_USER';
+        $dto->role = $data['role'] ?? null;
+        $dto->roles = $data['roles'] ?? null;
         $dto->password = $data['password'] ?? null;
         return $dto;
+    }
+
+    /**
+     * Resolves and normalizes roles from either `roles` (array) or legacy `role` (string).
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function getResolvedRoles(): array
+    {
+        if (is_array($this->roles)) {
+            return User::normalizeRoles($this->roles);
+        }
+
+        return User::normalizeRoles([$this->role ?? User::ROLE_USER]);
     }
 
     // Creates and configures a new User entity from the validated input
@@ -54,7 +77,7 @@ class RegisterInput
         $user->setEmail($this->email);
         $user->setName($this->name);
         $user->setSurname($this->surname);
-        $user->setRoles([$this->role ?? 'ROLE_USER']);
+        $user->setRoles($this->getResolvedRoles());
         
         $hashed = $encoder->encodePassword($user, $this->password);
         $user->setPassword($hashed);

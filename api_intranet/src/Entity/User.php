@@ -18,6 +18,31 @@ use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
  */
 class User implements UserInterface
 {
+    public const ROLE_USER = 'ROLE_USER';
+    public const ROLE_LOGISTICS = 'ROLE_LOGISTICS';
+    public const ROLE_SOLICITUDES = 'ROLE_SOLICITUDES';
+    public const ROLE_ADMIN = 'ROLE_ADMIN';
+    public const ROLE_SUPER_ADMIN = 'ROLE_SUPER_ADMIN';
+
+    public const BASE_ROLES = [
+        self::ROLE_USER,
+        self::ROLE_ADMIN,
+        self::ROLE_SUPER_ADMIN,
+    ];
+
+    public const MODULE_ROLES = [
+        self::ROLE_LOGISTICS,
+        self::ROLE_SOLICITUDES,
+    ];
+
+    public const ALLOWED_ROLES = [
+        self::ROLE_USER,
+        self::ROLE_LOGISTICS,
+        self::ROLE_SOLICITUDES,
+        self::ROLE_ADMIN,
+        self::ROLE_SUPER_ADMIN,
+    ];
+
     /**
      * @ORM\Id
      * @ORM\GeneratedValue
@@ -139,6 +164,93 @@ class User implements UserInterface
         $this->roles = $roles;
 
         return $this;
+    }
+
+    /**
+     * Validates and normalizes incoming roles into a clean canonical list.
+     *
+     * @throws \InvalidArgumentException When an unknown role is provided
+     */
+    public static function normalizeRoles(array $incomingRoles): array
+    {
+        $clean = [];
+        foreach ($incomingRoles as $role) {
+            if (!is_string($role)) {
+                throw new \InvalidArgumentException('Cada rol debe ser una cadena de texto válida.');
+            }
+            $trimmed = trim($role);
+            if ($trimmed === '') {
+                continue;
+            }
+            if (!in_array($trimmed, self::ALLOWED_ROLES, true)) {
+                throw new \InvalidArgumentException('Rol inválido: ' . $trimmed);
+            }
+            $clean[] = $trimmed;
+        }
+
+        $clean = array_values(array_unique($clean));
+
+        if (in_array(self::ROLE_SUPER_ADMIN, $clean, true)) {
+            return [self::ROLE_SUPER_ADMIN];
+        }
+
+        if (in_array(self::ROLE_ADMIN, $clean, true)) {
+            return [self::ROLE_ADMIN];
+        }
+
+        $moduleRoles = [];
+        foreach (self::MODULE_ROLES as $moduleRole) {
+            if (in_array($moduleRole, $clean, true)) {
+                $moduleRoles[] = $moduleRole;
+            }
+        }
+
+        if (!empty($moduleRoles)) {
+            return $moduleRoles;
+        }
+
+        return [self::ROLE_USER];
+    }
+
+    /**
+     * Returns user roles safe for display, hiding ROLE_SUPER_ADMIN from non-admins.
+     */
+    public function getVisibleRoles(bool $hasAdminAccess): array
+    {
+        $roles = $this->getRoles();
+        if ($hasAdminAccess) {
+            return array_values($roles);
+        }
+
+        $visible = [];
+        foreach ($roles as $role) {
+            $visible[] = $role === self::ROLE_SUPER_ADMIN ? self::ROLE_ADMIN : $role;
+        }
+
+        return array_values(array_unique($visible));
+    }
+
+    /**
+     * Picks the highest-priority role from a role list (defaults to the user's own roles).
+     */
+    public function getPrimaryRole(?array $roles = null): string
+    {
+        $list = $roles !== null ? $roles : $this->getRoles();
+        $priority = [
+            self::ROLE_SUPER_ADMIN,
+            self::ROLE_ADMIN,
+            self::ROLE_LOGISTICS,
+            self::ROLE_SOLICITUDES,
+            self::ROLE_USER,
+        ];
+
+        foreach ($priority as $candidate) {
+            if (in_array($candidate, $list, true)) {
+                return $candidate;
+            }
+        }
+
+        return count($list) > 0 ? (string) $list[0] : self::ROLE_USER;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Dto;
 
+use App\Entity\User;
 use Symfony\Component\Validator\Constraints as Assert;
 
 //Receives and validates the json
@@ -13,16 +14,14 @@ class UserUpdate
         $dto->email = $data['email'] ?? null;
         $dto->name = $data['name'] ?? null;
         $dto->surname = $data['surname'] ?? null;
-        $dto->roles = $data['roles'] ?? null;
+        if (array_key_exists('roles', $data)) {
+            $dto->roles = $data['roles'];
+        } elseif (array_key_exists('role', $data)) {
+            $dto->roles = is_string($data['role']) ? [$data['role']] : $data['role'];
+        }
         $dto->password = $data['password'] ?? null;
         return $dto;
     }
-
-    /**
-     * The ranked roles that are mutually exclusive.
-     * Only one of these should be stored on a user at a time.
-     */
-    private const TIERED_ROLES = ['ROLE_USER', 'ROLE_LOGISTICS', 'ROLE_ADMIN', 'ROLE_SUPER_ADMIN'];
 
     /** @Assert\Email */
     public $email;
@@ -43,42 +42,6 @@ class UserUpdate
      * )
      */
     public $password;
-
-    /**
-     * When a tiered role is being set, strip other tiered roles from the current
-     * user roles but keep non-tiered ones (e.g. ROLE_EDITOR).
-     */
-    private function resolveRoles(array $currentRoles, array $newRoles): array
-    {
-        $hierarchy = ['ROLE_USER' => 1, 'ROLE_LOGISTICS' => 2, 'ROLE_ADMIN' => 3, 'ROLE_SUPER_ADMIN' => 4];
-        $incomingTiered = array_intersect($newRoles, self::TIERED_ROLES);
-
-        $highestTier = null;
-        $highestRank = 0;
-
-        foreach ($incomingTiered as $role) {
-            if (isset($hierarchy[$role]) && $hierarchy[$role] > $highestRank) {
-                $highestRank = $hierarchy[$role];
-                $highestTier = $role;
-            }
-        }
-
-        // Keep non-tiered roles from current roles (e.g., ROLE_EDITOR)
-        $preserved = array_filter($currentRoles, fn($r) => !in_array($r, self::TIERED_ROLES));
-
-        // Keep non-tiered roles from new roles
-        $newNonTiered = array_filter($newRoles, fn($r) => !in_array($r, self::TIERED_ROLES));
-
-        // Combine preserved and new non-tiered roles
-        $finalRoles = array_unique(array_merge(array_values($preserved), array_values($newNonTiered)));
-
-        // Only append the single highest tier role to prevent role accumulation
-        if ($highestTier) {
-            $finalRoles[] = $highestTier;
-        }
-
-        return array_values($finalRoles);
-    }
 
     public function updateEntity($user, $encoder, $canChangeRoles, bool $isSelfUpdate, array $providedFields = []): void
     {
@@ -102,9 +65,8 @@ class UserUpdate
             $user->setSurname($this->surname);
         }
 
-        if (in_array('roles', $providedFields) && $this->roles !== null && $canChangeRoles) {
-            $resolved = $this->resolveRoles($user->getRoles(), $this->roles);
-            $user->setRoles($resolved);
+        if ((in_array('roles', $providedFields) || in_array('role', $providedFields)) && $this->roles !== null && $canChangeRoles) {
+            $user->setRoles(User::normalizeRoles($this->roles));
         }
     }
 }

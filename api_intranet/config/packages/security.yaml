@@ -5,7 +5,8 @@ security:
 
     role_hierarchy:
         ROLE_LOGISTICS:   ROLE_USER
-        ROLE_ADMIN:       [ROLE_LOGISTICS]
+        ROLE_SOLICITUDES: ROLE_USER
+        ROLE_ADMIN:       [ROLE_LOGISTICS, ROLE_SOLICITUDES]
         ROLE_SUPER_ADMIN: ROLE_ADMIN
 
     providers:
@@ -80,4 +81,5 @@ security:
         - { path: ^/api/products, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/chat, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/board, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/api/solicitudes, roles: ROLE_SOLICITUDES }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }

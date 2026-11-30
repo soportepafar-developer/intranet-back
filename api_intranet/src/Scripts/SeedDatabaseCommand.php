@@ -81,6 +81,14 @@ class SeedDatabaseCommand extends Command
                 'roles'             => ['ROLE_LOGISTICS'],
                 'mustChangePassword' => true,
             ],
+            [
+                'email'             => 'solicitudes@intranet.com',
+                'name'              => 'Gestión',
+                'surname'           => 'Solicitudes',
+                'password'          => '123',
+                'roles'             => ['ROLE_SOLICITUDES'],
+                'mustChangePassword' => true,
+            ],
         ];
 
         $userRepo  = $this->em->getRepository(User::class);
@@ -399,6 +407,7 @@ class SeedDatabaseCommand extends Command
             '  Super Admin  →  admin@intranet.com  /  admin',
             '  Admin        →  jlopez@intranet.com  /  123',
             '  Logistics    →  logistica@intranet.com / 123',
+            '  Solicitudes  →  solicitudes@intranet.com / 123',
             '  User         →  mgarcia@intranet.com  /  123',
             '  User         →  cperez@intranet.com   /  123',
         ]);
