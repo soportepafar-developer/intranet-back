@@ -44,6 +44,12 @@ services:
             $cpanelUsername: '%env(resolve:CPANEL_USERNAME)%'
             $cpanelApiToken: '%env(resolve:CPANEL_API_TOKEN)%'
 
+    App\Service\CorreosApiService:
+        public: true
+        arguments:
+            $apiUrl: '%env(resolve:CORREOS_API_URL)%'
+            $apiToken: '%env(resolve:CORREOS_API_TOKEN)%'
+
 
     App\EventListener\JwtAuthenticationListener:
         tags:
